@@ -1,0 +1,161 @@
+--// Small Draggable GUI
+local ScreenGui = Instance.new("ScreenGui", game.CoreGui)
+local Frame = Instance.new("Frame", ScreenGui)
+local OneBtn = Instance.new("TextButton", Frame)
+local FewBtn = Instance.new("TextButton", Frame)
+local TenBtn = Instance.new("TextButton", Frame)
+local OldBtn = Instance.new("TextButton", Frame)
+
+Frame.Size = UDim2.new(0, 170, 0, 175)
+Frame.Position = UDim2.new(0.05, 0, 0.2, 0)
+Frame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+Frame.Active = true
+Frame.Draggable = true
+
+local function style(btn, text, pos)
+    btn.Size = UDim2.new(1, -10, 0, 35)
+    btn.Position = pos
+    btn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    btn.Text = text
+end
+
+style(OneBtn, "1 Player Server", UDim2.new(0, 5, 0, 5))
+style(FewBtn, "2–3 Player Server", UDim2.new(0, 5, 0, 45))
+style(TenBtn, "10+ Hour Server", UDim2.new(0, 5, 0, 85))
+style(OldBtn, "15+ Hour Server", UDim2.new(0, 5, 0, 125))
+
+--// Notification Function
+local function Notify(msg)
+    game.StarterGui:SetCore("SendNotification", {
+        Title = "Server Finder";
+        Text = msg;
+        Duration = 4;
+    })
+end
+
+--// Services
+local TeleportService = game:GetService("TeleportService")
+local HttpService = game:GetService("HttpService")
+local PlaceId = game.PlaceId
+
+--// Find EXACTLY 1 Player Server
+local function FindOnePlayer()
+    local cursor = ""
+    repeat
+        local data = HttpService:JSONDecode(
+            game:HttpGet("https://games.roblox.com/v1/games/"..PlaceId.."/servers/Public?sortOrder=Asc&limit=100&cursor="..cursor)
+        )
+
+        for _, server in ipairs(data.data) do
+            if server.playing == 1 and server.id ~= game.JobId then
+                return server
+            end
+        end
+
+        cursor = data.nextPageCursor
+    until cursor == nil
+end
+
+--// Find 2–3 Player Server
+local function FindFewPlayers()
+    local cursor = ""
+    repeat
+        local data = HttpService:JSONDecode(
+            game:HttpGet("https://games.roblox.com/v1/games/"..PlaceId.."/servers/Public?sortOrder=Asc&limit=100&cursor="..cursor)
+        )
+
+        for _, server in ipairs(data.data) do
+            if server.playing >= 2 and server.playing <= 3 and server.id ~= game.JobId then
+                return server, server.playing
+            end
+        end
+
+        cursor = data.nextPageCursor
+    until cursor == nil
+end
+
+--// Find Server Older Than X Hours
+local function FindOldServer(hoursNeeded)
+    local cursor = ""
+    local now = os.time()
+
+    repeat
+        local data = HttpService:JSONDecode(
+            game:HttpGet("https://games.roblox.com/v1/games/"..PlaceId.."/servers/Public?sortOrder=Asc&limit=100&cursor="..cursor)
+        )
+
+        for _, server in ipairs(data.data) do
+            if server.id ~= game.JobId then
+                local created = DateTime.fromIsoDate(server.created).UnixTimestamp
+                local ageHours = (now - created) / 3600
+
+                if ageHours >= hoursNeeded then
+                    return server, math.floor(ageHours)
+                end
+            end
+        end
+
+        cursor = data.nextPageCursor
+    until cursor == nil
+end
+
+--// Button Actions
+
+-- 1 PLAYER
+OneBtn.MouseButton1Click:Connect(function()
+    Notify("Searching for 1‑player server...")
+    local server = FindOnePlayer()
+
+    if server then
+        Notify("Found a server with 1 player! Teleporting...")
+        task.wait(1.2)
+        TeleportService:TeleportToPlaceInstance(PlaceId, server.id)
+    else
+        Notify("No 1‑player server found.")
+    end
+end)
+
+-- 2–3 PLAYERS
+FewBtn.MouseButton1Click:Connect(function()
+    Notify("Searching for 2–3 player server...")
+    local server, count = FindFewPlayers()
+
+    if server then
+        Notify("Found a server with "..count.." players! Teleporting...")
+        task.wait(1.2)
+        TeleportService:TeleportToPlaceInstance(PlaceId, server.id)
+    else
+        Notify("No 2–3 player servers found.")
+    end
+end)
+
+-- 10+ HOURS
+TenBtn.MouseButton1Click:Connect(function()
+    Notify("Searching for a server older than 10 hours...")
+
+    local server, hours = FindOldServer(10)
+
+    if server then
+        Notify("Found a server running for "..hours.." hours! Teleporting...")
+        task.wait(1.2)
+        TeleportService:TeleportToPlaceInstance(PlaceId, server.id)
+    else
+        Notify("No 10+ hour servers found.")
+    end
+end)
+
+-- 15+ HOURS
+OldBtn.MouseButton1Click:Connect(function()
+    Notify("Searching for a server older than 15 hours...")
+
+    local server, hours = FindOldServer(15)
+
+    if server then
+        Notify("Found a server running for "..hours.." hours! Teleporting...")
+        task.wait(1.2)
+        TeleportService:TeleportToPlaceInstance(PlaceId, server.id)
+    else
+        Notify("No 15+ hour servers found.")
+    end
+end)
